@@ -23,7 +23,50 @@ function examplesMarkup(w,prefix){const examples=EXAMPLES[w.id]||[];const notes=
 function bindExamples(){document.querySelectorAll('[data-example-word]').forEach(b=>b.onclick=()=>{const e=EXAMPLES[b.dataset.exampleWord][+b.dataset.exampleIndex];speak(e.hz,b.dataset.exampleStatus);});}
 function move(d){cardIndex=Math.max(0,Math.min(19,cardIndex+d));revealed=false;renderCard();}
 function renderWordList(q){const norm=s=>s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/\s/g,'');const rows=setWords(setIndex).filter(w=>norm(w.hz+w.py+w.en).includes(norm(q)));document.getElementById('wordList').innerHTML=rows.map(w=>`<div class="word-row study-word-row"><span class="small">${w.id}</span><span class="zh" lang="zh-CN">${w.hz}</span><span class="small">${w.py}</span><span class="translation">${esc(w.en)}</span><button class="sound" data-say="${w.id}" aria-label="Listen to ${w.hz}">♪</button><label class="learned-tick"><input type="checkbox" data-learned-word="${w.id}" aria-label="Mark ${w.hz} as learned" ${known(w.id)?'checked':''}> Learned</label></div><details class="word-examples"><summary>3 examples & usage for <span lang="zh-CN">${w.hz}</span></summary>${examplesMarkup(w,'list-'+w.id+'-')}</details>`).join('')||'<p class="empty">No matching words in this set.</p>';document.querySelectorAll('[data-say]').forEach(b=>b.onclick=()=>speak(WORDS[+b.dataset.say-1].hz));document.querySelectorAll('[data-learned-word]').forEach(input=>input.onchange=()=>setWordLearned(+input.dataset.learnedWord,input.checked));bindExamples();}
-function speak(text,statusId='audioStatus'){const status=document.getElementById(statusId);if(!('speechSynthesis'in window)){if(status)status.textContent='Audio is not supported in this browser.';return;}const voices=speechSynthesis.getVoices(),voice=voices.find(v=>/^zh[-_]CN/i.test(v.lang))||voices.find(v=>/^zh/i.test(v.lang));if(!voice){if(status)status.textContent='No Chinese voice is available. Add a Mandarin voice in your device speech settings.';return;}speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(text);u.lang='zh-CN';u.voice=voice;u.rate=.8;u.onerror=()=>{if(status)status.textContent='Audio could not play. Please try again.';};if(status)status.textContent='';speechSynthesis.speak(u);}
+
+function speak(text, statusId = 'audioStatus') {
+    const status = document.getElementById(statusId);
+
+    if (!('speechSynthesis' in window)) {
+        if (status) status.textContent = 'Audio not supported.';
+        return;
+    }
+
+    const voices = speechSynthesis.getVoices();
+
+    const mandarin = voices.filter(
+        v => /^zh[-_]CN$/i.test(v.lang)
+    );
+
+    // Always prefer Google Mandarin
+    const voice = mandarin.find(
+        v => /Google/i.test(v.name)
+    ) || mandarin[0];
+
+    if (!voice) {
+        if (status) status.textContent =
+            'No Mandarin voice available.';
+        return;
+    }
+
+    speechSynthesis.cancel();
+
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = 'zh-CN';
+    u.voice = voice;
+    u.rate = 0.8;
+
+    console.log('Using voice:', voice.name);
+
+    u.onerror = (e) => {
+        if (['canceled', 'interrupted'].includes(e.error)) return;
+        if (status) status.textContent =
+            'Audio error: ' + e.error;
+    };
+
+    if (status) status.textContent = '';
+    speechSynthesis.speak(u);
+}
 if('speechSynthesis'in window)speechSynthesis.getVoices();
 function customSetById(id){return progress.customSets.find(s=>s.id===id);}
 function createCustomSet(name){name=String(name).trim().slice(0,60);if(!name)return null;const set={id:'custom-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,10),name,wordIds:[],scores:{}};progress.customSets.push(set);save();return set;}
